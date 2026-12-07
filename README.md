@@ -1,14 +1,13 @@
 # ZCode Remote
 
-An Android WebView client for ZCode Web Remote Control.
+An Android launcher for ZCode Web Remote Control, opened in Chrome Custom Tabs so it shares Chrome's existing login session.
 
 ## Features
 
-- Opens `https://zcode.z.ai/remote/v4?app_version=4.0.0`
+- Opens `https://zcode.z.ai/remote/v4?app_version=4.0.0` in Chrome Custom Tabs
 - QR code scanning for a remote-control link
 - Recent remote links
 - OAuth returns to the app via `zcode://remote` and `https://zcode.z.ai/remote` links
-- File upload and downloads
 - Tablet-friendly layout
 - In-app update check against GitHub Releases
 

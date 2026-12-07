@@ -30,8 +30,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.shigure.zcode.data.RecentLinksStore
+import uk.shigure.zcode.ChromeTabs
 import uk.shigure.zcode.ui.ConnectScreen
-import uk.shigure.zcode.ui.WebViewScreen
 import uk.shigure.zcode.ui.theme.ZcodeTheme
 import uk.shigure.zcode.update.UpdateInfo
 import uk.shigure.zcode.update.UpdateManager
@@ -51,7 +51,6 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             ZcodeTheme {
-                var remoteUrl by rememberSaveable { mutableStateOf<String?>(initialUrl) }
                 var input by rememberSaveable { mutableStateOf(initialUrl) }
                 var error by remember { mutableStateOf<String?>(null) }
                 var recents by remember { mutableStateOf(recentStore.load()) }
@@ -79,7 +78,7 @@ class MainActivity : ComponentActivity() {
                     error = null
                     recentStore.add(resolved)
                     recents = recentStore.load()
-                    remoteUrl = resolved
+                    ChromeTabs.open(context, resolved)
                 }
 
                 val incoming by incomingRemoteUrl
@@ -96,7 +95,6 @@ class MainActivity : ComponentActivity() {
                     result.contents?.let { contents -> connect(contents) }
                 }
 
-                if (remoteUrl == null) {
                     ConnectScreen(
                         url = input,
                         onUrlChange = {
@@ -121,12 +119,6 @@ class MainActivity : ComponentActivity() {
                         },
                         error = error,
                     )
-                } else {
-                    WebViewScreen(
-                        url = remoteUrl!!,
-                        onExit = { remoteUrl = null },
-                    )
-                }
 
                 updateInfo?.let { info ->
                     AlertDialog(
@@ -205,3 +197,4 @@ class MainActivity : ComponentActivity() {
         CookieManager.getInstance().flush()
     }
 }
+
