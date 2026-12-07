@@ -1,10 +1,11 @@
 package uk.shigure.zcode
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.DownloadManager
+import android.app.ProgressDialog
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -16,9 +17,13 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import uk.shigure.zcode.update.UpdateInfo
+import uk.shigure.zcode.update.UpdateManager
 
 class BrowserActivity : Activity() {
     private var webView: WebView? = null
@@ -27,34 +32,15 @@ class BrowserActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
-            fitsSystemWindows = true
-        }
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(32, 24, 32, 24)
-            setBackgroundColor(Color.WHITE)
-        }
-        val back = TextView(this).apply {
-            text = "← 返回"
-            textSize = 18f
-            setTextColor(Color.parseColor("#161616"))
-            setOnClickListener { goBackOrFinish() }
-        }
-        val title = TextView(this).apply {
-            text = "ZCode"
-            textSize = 18f
-            setTextColor(Color.parseColor("#161616"))
-            setPadding(32, 0, 0, 0)
-        }
-        bar.addView(back)
-        bar.addView(title)
-
+        val root = FrameLayout(this)
         val web = WebView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
+            layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
@@ -198,12 +184,63 @@ class BrowserActivity : Activity() {
             }
         }
         webView = web
-        root.addView(bar)
         root.addView(web)
         setContentView(root)
 
-        val url = RemoteUrl.resolve(intent?.getStringExtra(EXTRA_URL)) ?: RemoteUrl.DEFAULT
+        val url = RemoteUrl.resolve(intent?.dataString)
+            ?: RemoteUrl.resolve(intent?.getStringExtra(EXTRA_URL))
+            ?: RemoteUrl.DEFAULT
         web.loadUrl(url)
+        checkForUpdate()
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        RemoteUrl.resolve(intent?.dataString)?.let { url -> webView?.loadUrl(url) }
+    }
+
+    private fun checkForUpdate() {
+        Thread {
+            val info = runCatching { UpdateManager.checkForUpdate() }.getOrNull() ?: return@Thread
+            runOnUiThread { showUpdateDialog(info) }
+        }.start()
+    }
+
+    private fun showUpdateDialog(info: UpdateInfo) {
+        AlertDialog.Builder(this)
+            .setTitle("发现新版本 ${info.versionName}")
+            .setMessage(info.notes.ifBlank { "有新版本可用" })
+            .setPositiveButton("下载并安装") { _, _ -> downloadUpdate(info) }
+            .setNegativeButton("稍后", null)
+            .show()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun downloadUpdate(info: UpdateInfo) {
+        val progress = ProgressDialog(this).apply {
+            setMessage("正在下载…")
+            setCancelable(false)
+            show()
+        }
+        Thread {
+            runCatching {
+                val file = UpdateManager.download(this, info) { value ->
+                    runOnUiThread {
+                        progress.setMessage("正在下载… ${(value * 100).toInt()}%")
+                    }
+                }
+                runOnUiThread {
+                    progress.dismiss()
+                    UpdateManager.install(this, file)
+                }
+            }.onFailure { failure ->
+                runOnUiThread {
+                    progress.dismiss()
+                    Toast.makeText(this, failure.message ?: "更新失败", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -225,18 +262,14 @@ class BrowserActivity : Activity() {
         callback.onReceiveValue(uris.ifEmpty { null })
     }
 
-    private fun goBackOrFinish() {
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
         val web = webView
         if (web?.canGoBack() == true) {
             web.goBack()
         } else {
             finish()
         }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        goBackOrFinish()
     }
 
     override fun onPause() {
