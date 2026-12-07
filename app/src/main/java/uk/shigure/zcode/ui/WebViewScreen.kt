@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import uk.shigure.zcode.OAuthActivity
 import uk.shigure.zcode.RemoteUrl
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,6 +108,15 @@ private fun WebViewContent(
         callback.onReceiveValue(uris.ifEmpty { null })
     }
 
+    val oauthLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        result.data?.data?.let { data ->
+            RemoteUrl.resolve(data.toString())?.let { resolved ->
+                webView?.loadUrl(resolved)
+            }
+        }
+    }
     BackHandler {
         val current = webView
         if (current?.canGoBack() == true) {
@@ -131,7 +141,7 @@ private fun WebViewContent(
                     settings.displayZoomControls = false
                     settings.allowFileAccess = false
                     settings.allowContentAccess = true
-                    settings.userAgentString = "${settings.userAgentString} ZCodeAndroid/1.0"
+                    settings.userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 ZCodeAndroid/1.2"
 
                     val cookies = CookieManager.getInstance()
                     cookies.setAcceptCookie(true)
@@ -189,6 +199,19 @@ private fun WebViewContent(
                                 val host = target.host ?: return false
                                 if (host == "zcode.z.ai" || host.endsWith(".zcode.z.ai")) {
                                     return false
+                                }
+                                if (host == "chat.z.ai" || host.endsWith(".z.ai")) {
+                                    val inApp = if (
+                                        target.path?.contains("/oauth/authorize") == true
+                                    ) {
+                                        withAppRedirect(target)
+                                    } else {
+                                        target
+                                    }
+                                    oauthLauncher.launch(
+                                        Intent(context, OAuthActivity::class.java).putExtra(OAuthActivity.EXTRA_AUTH_URL, inApp.toString()),
+                                    )
+                                    return true
                                 }
                                 openExternal(context, target)
                                 return true
@@ -311,4 +334,16 @@ private fun openExternal(context: Context, uri: Uri) {
             Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
+}
+
+private fun withAppRedirect(uri: Uri): Uri {
+    val builder = uri.buildUpon().clearQuery()
+    uri.queryParameterNames.forEach { name ->
+        if (name == "redirect_uri") return@forEach
+        uri.getQueryParameters(name).filterNotNull().forEach { value ->
+            builder.appendQueryParameter(name, value)
+        }
+    }
+    builder.appendQueryParameter("redirect_uri", "zcode://remote")
+    return builder.build()
 }

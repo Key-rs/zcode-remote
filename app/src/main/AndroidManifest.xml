@@ -65,6 +65,13 @@
                         android:scheme="https"/>
             </intent-filter>
         </activity>
+
+        <activity
+                android:name=".OAuthActivity"
+                android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+                android:exported="false"
+                android:theme="@style/Theme.Zcode" />
+
     </application>
 
 </manifest>
