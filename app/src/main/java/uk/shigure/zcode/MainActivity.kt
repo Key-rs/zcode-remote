@@ -30,7 +30,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.shigure.zcode.data.RecentLinksStore
-import uk.shigure.zcode.ChromeTabs
 import uk.shigure.zcode.ui.ConnectScreen
 import uk.shigure.zcode.ui.theme.ZcodeTheme
 import uk.shigure.zcode.update.UpdateInfo
@@ -78,7 +77,11 @@ class MainActivity : ComponentActivity() {
                     error = null
                     recentStore.add(resolved)
                     recents = recentStore.load()
-                    ChromeTabs.open(context, resolved)
+                    context.startActivity(
+                        Intent(context, BrowserActivity::class.java)
+                            .putExtra(BrowserActivity.EXTRA_URL, resolved)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
                 }
 
                 val incoming by incomingRemoteUrl
@@ -197,4 +200,3 @@ class MainActivity : ComponentActivity() {
         CookieManager.getInstance().flush()
     }
 }
-
